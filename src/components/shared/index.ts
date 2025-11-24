@@ -1,0 +1,9 @@
+// Exportaciones centralizadas de componentes compartidos
+export { Header } from "../Header";
+export { LandingPage } from "../LandingPage";
+export { LoginDialog } from "../LoginDialog";
+export { RegisterDialog } from "../RegisterDialog";
+export { BuscarEmpleoPage } from "../BuscarEmpleoPage";
+export { RecursosPage } from "../RecursosPage";
+export { NosotrosPage } from "../NosotrosPage";
+export { CVBuilder } from "../CVBuilder";
