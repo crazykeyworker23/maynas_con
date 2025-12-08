@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Users, Briefcase, TrendingUp, AlertCircle, Search, MoreVertical, Eye, Ban, UserCheck, Edit, Trash2, CheckCircle, XCircle } from "lucide-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -11,6 +11,7 @@ import { Avatar, AvatarFallback } from "../ui/avatar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "../ui/dialog";
 import { toast } from "sonner@2.0.3";
+import { getUsuarios, getRoles } from "../../api/api";
 
 interface User {
   id: number;
@@ -28,15 +29,8 @@ interface AdministradorDashboardProps {
 }
 
 export function DashboardAdmin({ currentView }: AdministradorDashboardProps) {
-  const [users, setUsers] = useState<User[]>([
-    { id: 1, name: "María García", email: "maria@email.com", role: "Postulante", status: "Activo", joined: "28 Oct 2025", applications: 12 },
-    { id: 2, name: "Tech Solutions SAC", email: "contacto@tech.pe", role: "Empleador", status: "Activo", joined: "27 Oct 2025", jobs: 8 },
-    { id: 3, name: "Carlos Mendoza", email: "carlos@email.com", role: "Postulante", status: "Activo", joined: "26 Oct 2025", applications: 5 },
-    { id: 4, name: "Ana Torres", email: "ana@email.com", role: "Postulante", status: "Suspendido", joined: "25 Oct 2025", applications: 3 },
-    { id: 5, name: "Comercial del Oriente", email: "info@comercial.pe", role: "Empleador", status: "Activo", joined: "24 Oct 2025", jobs: 5 },
-    { id: 6, name: "Luis Ramirez", email: "luis@email.com", role: "Postulante", status: "Activo", joined: "23 Oct 2025", applications: 8 },
-  ]);
-
+  const [users, setUsers] = useState<User[]>([]);
+  const [roles, setRoles] = useState([]);
   const [editUserDialog, setEditUserDialog] = useState(false);
   const [deleteUserDialog, setDeleteUserDialog] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -126,6 +120,55 @@ export function DashboardAdmin({ currentView }: AdministradorDashboardProps) {
       color: "text-red-600 bg-red-100" 
     }
   ];
+
+  useEffect(() => {
+    if (currentView === "usuarios") {
+      let rolesDataCache = [];
+      getRoles()
+        .then((rolesData) => {
+          setRoles(rolesData);
+          rolesDataCache = rolesData;
+          return getUsuarios();
+        })
+        .then((data) => {
+          // Mapear los datos de la API al formato del frontend
+          const mapped = data.map((u) => {
+            let userRoles = [];
+            if (u.roles && u.roles.length > 0 && rolesDataCache.length > 0) {
+              userRoles = u.roles.map(roleKey => {
+                const found = rolesDataCache.find(r => r.name === roleKey || r.id === roleKey);
+                if (found) {
+                  if (found.name === "employers") return "Empleador";
+                  if (found.name === "applicants") return "Postulante";
+                  if (found.name === "administrator") return "Administrador";
+                  return found.name;
+                }
+                return roleKey;
+              });
+            } else {
+              userRoles = ["Desconocido"];
+            }
+            return {
+              id: u.id,
+              name: u.ususis_vc_ema, // Cambia por nombre real si tienes ese campo
+              email: u.ususis_vc_ema,
+              role: userRoles.join(", "),
+              status: u.is_active ? "Activo" : "Suspendido",
+              joined: u.ususis_dt_fecnac || "-",
+              applications: 0,
+              jobs: 0,
+            };
+          });
+          setUsers(mapped);
+        })
+        .catch((err) => {
+          setUsers([]);
+          toast.error("No se pudo cargar la lista de usuarios", {
+            description: err.message || "Error de autenticación o conexión"
+          });
+        });
+    }
+  }, [currentView]);
 
   if (currentView === "panel") {
     return (

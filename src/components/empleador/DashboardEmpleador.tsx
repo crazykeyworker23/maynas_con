@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PanelEmpleador } from "./PanelEmpleador";
 import { MisOfertas } from "./MisOfertas";
-import { GestionCandidatos } from "./GestionCandidatos";
+import GestionCandidatos from "./GestionCandidatos";
 import { PerfilEmpresa } from "./PerfilEmpresa";
+import { listarPostulantesConvocatoria, getConvocatorias } from "../../api/api";
+import { CrearConvocatoria, ConvocatoriaDetalle, PostulantesConvocatoria } from "./index";
 
 interface Job {
   id: number;
@@ -37,123 +39,70 @@ interface DashboardEmpleadorProps {
   currentView: "dashboard" | "publicar" | "candidatos" | "empresa";
 }
 
-export function DashboardEmpleador({ currentView }: DashboardEmpleadorProps) {
-  const [jobs, setJobs] = useState<Job[]>([
-    {
-      id: 1,
-      title: "Desarrollador Full Stack",
-      location: "Iquitos, Loreto",
-      type: "Tiempo Completo",
-      salary: "S/. 4,000 - 6,000",
-      description: "Buscamos un desarrollador full stack con experiencia en React y Node.js.",
-      requirements: "- 3+ años de experiencia\n- React y Node.js\n- Bases de datos SQL/NoSQL",
-      posted: "Hace 5 días",
-      applicants: 15,
-      views: 342,
-      status: "Activa"
-    },
-    {
-      id: 2,
-      title: "Contador Senior",
-      location: "Iquitos, Loreto",
-      type: "Tiempo Completo",
-      salary: "S/. 3,500 - 5,000",
-      description: "Contador senior para gestión contable integral.",
-      requirements: "- Título profesional\n- 5+ años de experiencia\n- SUNAT",
-      posted: "Hace 12 días",
-      applicants: 8,
-      views: 198,
-      status: "Activa"
-    },
-    {
-      id: 3,
-      title: "Diseñador UX/UI",
-      location: "Remoto",
-      type: "Medio Tiempo",
-      salary: "S/. 2,500 - 3,500",
-      description: "Diseñador UX/UI para proyectos digitales.",
-      requirements: "- Portafolio\n- Figma y Adobe XD\n- Principios de diseño",
-      posted: "Hace 20 días",
-      applicants: 23,
-      views: 456,
-      status: "Cerrada"
+export function DashboardEmpleador({ currentView, convocatoriaId }: DashboardEmpleadorProps) {
+  const [view, setView] = useState<string>(currentView || "dashboard");
+    // Sincronizar el estado interno con la prop currentView
+    useEffect(() => {
+      if (currentView && currentView !== view) {
+        setView(currentView);
+      }
+    }, [currentView]);
+  const [selectedConvocatoriaId, setSelectedConvocatoriaId] = useState<number | undefined>(convocatoriaId);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const handleNavigate = (nextView: string, convocatoriaId?: number) => {
+    if (nextView === "crear-convocatoria") {
+      setModalOpen(true);
+      return;
     }
-  ]);
+    setView(nextView);
+    setSelectedConvocatoriaId(convocatoriaId);
+  };
 
-  const [candidates, setCandidates] = useState<Candidate[]>([
-    {
-      id: 1,
-      name: "María García",
-      email: "maria@email.com",
-      phone: "+51 965 123 456",
-      jobId: 1,
-      position: "Desarrollador Full Stack",
-      experience: "5 años",
-      location: "Iquitos, Loreto",
-      skills: ["React", "Node.js", "MongoDB"],
-      status: "En revisión",
-      appliedDate: "20 Oct 2025",
-      rating: 4
-    },
-    {
-      id: 2,
-      name: "Carlos Mendoza",
-      email: "carlos@email.com",
-      phone: "+51 965 234 567",
-      jobId: 1,
-      position: "Desarrollador Full Stack",
-      experience: "3 años",
-      location: "Iquitos, Loreto",
-      skills: ["React", "Python", "PostgreSQL"],
-      status: "Entrevista",
-      appliedDate: "22 Oct 2025",
-      rating: 5
-    },
-    {
-      id: 3,
-      name: "Ana Torres",
-      email: "ana@email.com",
-      phone: "+51 965 345 678",
-      jobId: 2,
-      position: "Contador Senior",
-      experience: "7 años",
-      location: "Iquitos, Loreto",
-      skills: ["Contabilidad", "SUNAT", "SAP"],
-      status: "Preseleccionado",
-      appliedDate: "25 Oct 2025",
-      rating: 5
-    },
-    {
-      id: 4,
-      name: "Luis Ramírez",
-      email: "luis@email.com",
-      phone: "+51 965 456 789",
-      jobId: 1,
-      position: "Desarrollador Full Stack",
-      experience: "4 años",
-      location: "Iquitos, Loreto",
-      skills: ["Vue.js", "Node.js", "MySQL"],
-      status: "Nuevo",
-      appliedDate: "28 Oct 2025",
-      rating: 3
-    }
-  ]);
+  useEffect(() => {
+    setLoading(true);
+    setError(null);
+    getConvocatorias()
+      .then((data) => {
+        const convocatorias = Array.isArray(data) ? data : [];
+        setJobs(convocatorias);
+        if (convocatorias.length > 0) {
+          const firstId = convocatorias[0].id;
+          listarPostulantesConvocatoria(firstId)
+            .then((data) => {
+              setCandidates(Array.isArray(data) ? data : []);
+            })
+            .catch(() => setError("Error al cargar postulantes"))
+            .finally(() => setLoading(false));
+        } else {
+          setCandidates([]);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        setError("Error al cargar convocatorias");
+        setLoading(false);
+      });
+  }, []);
 
-  if (currentView === "dashboard") {
-    return <PanelEmpleador jobs={jobs} candidates={candidates} />;
-  }
-
-  if (currentView === "publicar") {
-    return <MisOfertas jobs={jobs} setJobs={setJobs} />;
-  }
-
-  if (currentView === "candidatos") {
-    return <GestionCandidatos candidates={candidates} setCandidates={setCandidates} />;
-  }
-
-  if (currentView === "empresa") {
-    return <PerfilEmpresa />;
-  }
-
-  return null;
+  // Renderizar el modal siempre, pero abierto solo si modalOpen
+  return (
+    <>
+      <CrearConvocatoria open={modalOpen} onClose={() => setModalOpen(false)} onSuccess={() => setModalOpen(false)} />
+      {loading && <div>Cargando...</div>}
+      {error && <div style={{ color: "red" }}>{error}</div>}
+      {jobs.length === 0 && !loading && <div>No hay convocatorias disponibles.</div>}
+      {view === "dashboard" && <PanelEmpleador jobs={jobs} candidates={candidates} onNavigate={handleNavigate} />}
+      {view === "publicar" && <MisOfertas jobs={jobs} setJobs={setJobs} />}
+      {view === "candidatos" && <GestionCandidatos candidates={candidates} setCandidates={setCandidates} />}
+      {view === "empresa" && <PerfilEmpresa />}
+      {view === "detalle-convocatoria" && selectedConvocatoriaId && <ConvocatoriaDetalle id={selectedConvocatoriaId} />}
+      {view === "postulantes-convocatoria" && selectedConvocatoriaId && <PostulantesConvocatoria convocatoriaId={selectedConvocatoriaId} />}
+      {view === "notificaciones" && <NotificacionesEmpleador />}
+    </>
+  );
 }

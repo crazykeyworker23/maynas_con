@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { login as apiLogin } from "../api/api";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -30,50 +31,34 @@ export function LoginDialog({ open, onOpenChange, onLogin, onSwitchToRegister }:
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // Verificar si son credenciales de administrador
-    if (email === ADMIN_CREDENTIALS.email && password === ADMIN_CREDENTIALS.password) {
-      toast.success(`¡Bienvenido Administrador!`, {
-        description: `Accediendo al panel de control de Maynas Conecta`
+    apiLogin(email, password)
+      .then((data) => {
+        const user = data.user;
+        let role = "postulante";
+        // Verificar roles/grupos según la respuesta del backend
+        if (user.groups && user.groups.length > 0) {
+          if (user.groups.includes("administrator")) role = "administrador";
+          else if (user.groups.includes("employers")) role = "empleador";
+          else if (user.groups.includes("applicants")) role = "postulante";
+        } else if (user.role) {
+          if (user.role === "administrator") role = "administrador";
+          else if (user.role === "employers") role = "empleador";
+          else if (user.role === "applicants") role = "postulante";
+        }
+        toast.success(`¡Bienvenido!`, {
+          description: `Has iniciado sesión como ${role.charAt(0).toUpperCase() + role.slice(1)}`
+        });
+        onLogin(role);
+        onOpenChange(false);
+        setEmail("");
+        setPassword("");
+      })
+      .catch((error) => {
+        toast.error("Error al iniciar sesión", {
+          description: error.message || "Credenciales inválidas"
+        });
       });
-      
-      onLogin("administrador");
-      onOpenChange(false);
-      setEmail("");
-      setPassword("");
-      return;
-    }
-    
-    // Verificar si es un usuario de prueba
-    const mockUser = MOCK_USERS[email as keyof typeof MOCK_USERS];
-    if (mockUser && mockUser.password === password) {
-      const roleNames = {
-        postulante: "Postulante",
-        empleador: "Empleador"
-      };
-      
-      toast.success(`¡Bienvenido ${mockUser.name}!`, {
-        description: `Has iniciado sesión como ${roleNames[mockUser.role]}`
-      });
-      
-      onLogin(mockUser.role);
-      onOpenChange(false);
-      setEmail("");
-      setPassword("");
-      return;
-    }
-    
-    // Si no coincide con ninguna cuenta, simular login como postulante por defecto
-    // En producción, aquí se validaría con el backend
-    toast.success(`¡Bienvenido!`, {
-      description: `Has iniciado sesión como Postulante`
-    });
-    
-    onLogin("postulante");
-    onOpenChange(false);
-    setEmail("");
-    setPassword("");
-  };
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

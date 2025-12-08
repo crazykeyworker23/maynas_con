@@ -10,6 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "../ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { toast } from "sonner@2.0.3";
+import { publicarConvocatoria } from "../../api/api";
+import { crearConvocatoria } from "../../api/api";
 
 interface Job {
   id: number;
@@ -35,44 +37,79 @@ export function MisOfertas({ jobs, setJobs }: MisOfertasProps) {
   const [editDialog, setEditDialog] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState(false);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  // Adecuar los campos según la API
   const [newJob, setNewJob] = useState({
-    title: "",
-    location: "",
-    type: "Tiempo Completo",
-    salary: "",
-    description: "",
-    requirements: ""
+    titulo: "",
+    descripcion: "",
+    area: "",
+    modalidad: "Presencial",
+    tipo_contrato: "Indeterminado",
+    salario_min: "",
+    salario_max: "",
+    fecha_fin_postulacion: "",
+    requisitos: [
+      { descripcion: "", obligatorio: true }
+    ]
   });
 
   const handleCreate = () => {
-    if (!newJob.title || !newJob.location || !newJob.salary || !newJob.description) {
+    if (!newJob.titulo || !newJob.descripcion || !newJob.area || !newJob.modalidad || !newJob.tipo_contrato || !newJob.salario_min || !newJob.salario_max || !newJob.fecha_fin_postulacion) {
       toast.error("Campos incompletos", {
         description: "Por favor completa todos los campos obligatorios"
       });
       return;
     }
 
-    const job: Job = {
-      id: jobs.length + 1,
-      ...newJob,
-      posted: "Hace 1 minuto",
-      applicants: 0,
-      views: 0,
-      status: "Activa"
-    };
-    setJobs([job, ...jobs]);
-    toast.success("Oferta creada exitosamente", {
-      description: `La oferta "${job.title}" ha sido publicada`
-    });
-    setCreateDialog(false);
-    setNewJob({
-      title: "",
-      location: "",
-      type: "Tiempo Completo",
-      salary: "",
-      description: "",
-      requirements: ""
-    });
+    // Llamada a la API para crear la convocatoria
+    crearConvocatoria({
+      titulo: newJob.titulo,
+      descripcion: newJob.descripcion,
+      area: newJob.area,
+      modalidad: newJob.modalidad,
+      tipo_contrato: newJob.tipo_contrato,
+      salario_min: newJob.salario_min,
+      salario_max: newJob.salario_max,
+      fecha_fin_postulacion: newJob.fecha_fin_postulacion,
+      requisitos: newJob.requisitos
+    })
+      .then((convocatoria) => {
+        toast.success("Oferta creada exitosamente", {
+          description: `La oferta "${convocatoria.titulo}" ha sido publicada`
+        });
+        // Opcional: refrescar lista desde la API o agregar la nueva oferta
+        setJobs([{
+          id: convocatoria.id,
+          title: convocatoria.titulo,
+          location: convocatoria.area,
+          type: convocatoria.tipo_contrato,
+          salary: `${convocatoria.salario_min} - ${convocatoria.salario_max}`,
+          description: convocatoria.descripcion,
+          requirements: convocatoria.requisitos,
+          posted: "Hace 1 minuto",
+          applicants: 0,
+          views: 0,
+          status: "Activa"
+        }, ...jobs]);
+        setCreateDialog(false);
+        setNewJob({
+          titulo: "",
+          descripcion: "",
+          area: "",
+          modalidad: "Presencial",
+          tipo_contrato: "Indeterminado",
+          salario_min: "",
+          salario_max: "",
+          fecha_fin_postulacion: "",
+          requisitos: [
+            { descripcion: "", obligatorio: true }
+          ]
+        });
+      })
+      .catch((e: any) => {
+        toast.error("Error al crear la oferta", {
+          description: e.message || "Intenta nuevamente"
+        });
+      });
   };
 
   const handleEdit = (job: Job) => {
@@ -103,6 +140,16 @@ export function MisOfertas({ jobs, setJobs }: MisOfertasProps) {
     setDeleteDialog(false);
   };
 
+  const handlePublicar = async (jobId: number) => {
+    try {
+      await publicarConvocatoria(jobId);
+      toast.success("Oferta publicada exitosamente", { description: `La oferta ha sido publicada` });
+      // Opcional: refrescar lista de ofertas desde la API
+    } catch (e: any) {
+      toast.error("Error al publicar la oferta", { description: e.message });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-gray-50">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12">
@@ -118,6 +165,9 @@ export function MisOfertas({ jobs, setJobs }: MisOfertasProps) {
         </div>
 
         <div className="space-y-4">
+          {jobs.length === 0 && (
+            <p className="text-sm text-gray-500 text-center py-4">No hay ofertas publicadas.</p>
+          )}
           {jobs.map((job) => (
             <Card key={job.id} className="hover:shadow-xl transition-all border-0 shadow-lg bg-white/80 backdrop-blur-sm">
               <CardContent className="p-4 sm:p-6">
@@ -190,38 +240,96 @@ export function MisOfertas({ jobs, setJobs }: MisOfertasProps) {
             <div className="space-y-4">
               <div>
                 <Label>Título del Puesto *</Label>
-                <Input placeholder="Ej: Desarrollador Full Stack" value={newJob.title} onChange={(e) => setNewJob({ ...newJob, title: e.target.value })} />
+                <Input placeholder="Ej: Desarrollador Backend" value={newJob.titulo} onChange={(e) => setNewJob({ ...newJob, titulo: e.target.value })} />
+              </div>
+              <div>
+                <Label>Descripción *</Label>
+                <Textarea className="min-h-24" placeholder="Describe el puesto..." value={newJob.descripcion} onChange={(e) => setNewJob({ ...newJob, descripcion: e.target.value })} />
               </div>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <Label>Ubicación *</Label>
-                  <Input placeholder="Iquitos, Loreto" value={newJob.location} onChange={(e) => setNewJob({ ...newJob, location: e.target.value })} />
+                  <Label>Área *</Label>
+                  <Input placeholder="Ej: TI" value={newJob.area} onChange={(e) => setNewJob({ ...newJob, area: e.target.value })} />
                 </div>
                 <div>
-                  <Label>Tipo</Label>
-                  <Select value={newJob.type} onValueChange={(value) => setNewJob({ ...newJob, type: value })}>
+                  <Label>Modalidad *</Label>
+                  <Select value={newJob.modalidad} onValueChange={(value) => setNewJob({ ...newJob, modalidad: value })}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="Tiempo Completo">Tiempo Completo</SelectItem>
-                      <SelectItem value="Medio Tiempo">Medio Tiempo</SelectItem>
-                      <SelectItem value="Por Contrato">Por Contrato</SelectItem>
+                      <SelectItem value="Presencial">Presencial</SelectItem>
+                      <SelectItem value="Remoto">Remoto</SelectItem>
+                      <SelectItem value="Híbrido">Híbrido</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
-              <div>
-                <Label>Salario *</Label>
-                <Input placeholder="S/. 3,000 - 5,000" value={newJob.salary} onChange={(e) => setNewJob({ ...newJob, salary: e.target.value })} />
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <Label>Tipo de Contrato *</Label>
+                  <Select value={newJob.tipo_contrato} onValueChange={(value) => setNewJob({ ...newJob, tipo_contrato: value })}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Indeterminado">Indeterminado</SelectItem>
+                      <SelectItem value="Plazo Fijo">Plazo Fijo</SelectItem>
+                      <SelectItem value="Prácticas">Prácticas</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Fecha fin de postulación *</Label>
+                  <Input type="datetime-local" value={newJob.fecha_fin_postulacion} onChange={(e) => setNewJob({ ...newJob, fecha_fin_postulacion: e.target.value })} />
+                </div>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <Label>Salario mínimo *</Label>
+                  <Input type="number" placeholder="1000.00" value={newJob.salario_min} onChange={(e) => setNewJob({ ...newJob, salario_min: e.target.value })} />
+                </div>
+                <div>
+                  <Label>Salario máximo *</Label>
+                  <Input type="number" placeholder="2500.00" value={newJob.salario_max} onChange={(e) => setNewJob({ ...newJob, salario_max: e.target.value })} />
+                </div>
               </div>
               <div>
-                <Label>Descripción *</Label>
-                <Textarea className="min-h-24" placeholder="Describe el puesto..." value={newJob.description} onChange={(e) => setNewJob({ ...newJob, description: e.target.value })} />
-              </div>
-              <div>
-                <Label>Requisitos</Label>
-                <Textarea className="min-h-24" placeholder="Lista los requisitos y habilidades necesarias..." value={newJob.requirements} onChange={(e) => setNewJob({ ...newJob, requirements: e.target.value })} />
+                <Label>Requisitos *</Label>
+                {newJob.requisitos.map((req, idx) => (
+                  <div key={idx} className="flex gap-2 mb-2">
+                    <Input
+                      placeholder="Descripción del requisito"
+                      value={req.descripcion}
+                      onChange={e => {
+                        const requisitos = [...newJob.requisitos];
+                        requisitos[idx].descripcion = e.target.value;
+                        setNewJob({ ...newJob, requisitos });
+                      }}
+                    />
+                    <Select
+                      value={req.obligatorio ? "true" : "false"}
+                      onValueChange={value => {
+                        const requisitos = [...newJob.requisitos];
+                        requisitos[idx].obligatorio = value === "true";
+                        setNewJob({ ...newJob, requisitos });
+                      }}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="true">Obligatorio</SelectItem>
+                        <SelectItem value="false">Opcional</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Button variant="destructive" size="icon" onClick={() => {
+                      const requisitos = newJob.requisitos.filter((_, i) => i !== idx);
+                      setNewJob({ ...newJob, requisitos });
+                    }}>-</Button>
+                  </div>
+                ))}
+                <Button variant="outline" size="sm" onClick={() => setNewJob({ ...newJob, requisitos: [...newJob.requisitos, { descripcion: "", obligatorio: true }] })}>
+                  + Agregar requisito
+                </Button>
               </div>
             </div>
             <DialogFooter className="flex-col sm:flex-row gap-2">

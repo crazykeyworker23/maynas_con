@@ -57,11 +57,16 @@ export function Header({ currentRole, onRoleChange, onViewChange, currentView, o
       "administrador": "Administrador"
     };
     const roleName = currentRole ? roleNames[currentRole] : "";
-    
+
+    // Limpiar datos de sesión del localStorage
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("user");
+    localStorage.removeItem("refreshToken");
+
     toast.success("Sesión cerrada", {
       description: `Has cerrado sesión como ${roleName}. ¡Hasta pronto!`
     });
-    
+
     onRoleChange?.(null);
     setMobileMenuOpen(false);
   };

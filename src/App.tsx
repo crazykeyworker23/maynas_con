@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { Header } from "./components/Header";
 import { LandingPage } from "./components/LandingPage";
 import { DashboardPostulante } from "./components/postulante/DashboardPostulante";
@@ -24,6 +24,29 @@ export default function App() {
   const [adminView, setAdminView] = useState<AdminView>("panel");
   const [triggerRegister, setTriggerRegister] = useState(false);
   const [searchParams, setSearchParams] = useState<{ term: string; location: string }>({ term: "", location: "" });
+
+  // Restaurar sesión al cargar la app
+  React.useEffect(() => {
+    const userStr = localStorage.getItem("user");
+    const token = localStorage.getItem("authToken");
+    // Solo restaurar si ambos existen y no están vacíos
+    if (userStr && token && userStr !== "" && token !== "") {
+      try {
+        const user = JSON.parse(userStr);
+        let role: UserRole = null;
+        if (user.groups && user.groups.length > 0) {
+          if (user.groups.includes("administrator")) role = "administrador";
+          else if (user.groups.includes("employers")) role = "empleador";
+          else if (user.groups.includes("applicants")) role = "postulante";
+        } else if (user.role) {
+          if (user.role === "administrator") role = "administrador";
+          else if (user.role === "employers") role = "empleador";
+          else if (user.role === "applicants") role = "postulante";
+        }
+        if (role) setCurrentRole(role);
+      } catch {}
+    }
+  }, []);
 
   const handleRoleChange = (role: UserRole) => {
     setCurrentRole(role);
@@ -66,17 +89,12 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white">
-      <Header 
-        currentRole={currentRole} 
+      <Header
+        currentRole={currentRole}
         onRoleChange={handleRoleChange}
         onViewChange={handleViewChange}
+        currentView={empleadorView}
         onPublicPageChange={handlePublicPageChange}
-        currentView={
-          currentRole === null ? currentPublicPage :
-          currentRole === "postulante" ? postulanteView :
-          currentRole === "empleador" ? empleadorView :
-          currentRole === "administrador" ? adminView : undefined
-        }
       />
       <Toaster />
       

@@ -491,7 +491,7 @@ export function EmpleadorDashboard({ currentView }: EmpleadorDashboardProps) {
             </div>
             <Button onClick={() => setCreateJobDialog(true)} className="bg-blue-600 hover:bg-blue-700">
               <Plus className="w-4 h-4 mr-2" />
-              Publicar Nueva Oferta
+              Pu 
             </Button>
           </div>
 
